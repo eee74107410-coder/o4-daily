@@ -53,9 +53,9 @@
         </main>
     </div>
 
-    <!-- POP-UP MODAL (FORMULAIRE DU JOUR) -->
+    <!-- POP-UP MODAL -->
     <div id="modal" class="fixed inset-0 bg-pink-900/40 backdrop-blur-sm z-50 hidden flex-col items-center justify-end sm:justify-center p-4">
-        <div class="bg-white w-full max-w-md rounded-[2rem] border-4 border-pink-300 p-6 sticker-static max-h-[90vh] overflow-y-auto animate-float" style="animation-iteration-count: 1; animation-duration: 0.4s;">
+        <div class="bg-white w-full max-w-md rounded-[2rem] border-4 border-pink-300 p-6 sticker-static max-h-[90vh] overflow-y-auto">
             
             <div class="flex justify-between items-center mb-4">
                 <h2 id="modal-title" class="text-2xl font-bold text-pink-500">Jour X 🌸</h2>
@@ -91,13 +91,11 @@
 
             <!-- Médias -->
             <div class="grid grid-cols-2 gap-4 mb-6">
-                <!-- Audio Réel -->
                 <button id="audio-btn" onclick="toggleAudioRecording()" class="flex flex-col items-center justify-center p-4 bg-pink-100 rounded-3xl border-2 border-pink-200 text-pink-500 sticker transition-all">
                     <span id="audio-icon" class="text-2xl mb-1">🎤</span>
                     <span id="audio-label" class="text-xs font-bold">Note vocale</span>
                 </button>
                 
-                <!-- Photo Upload -->
                 <label class="flex flex-col items-center justify-center p-4 bg-pink-100 rounded-3xl border-2 border-pink-200 text-pink-500 sticker cursor-pointer overflow-hidden relative">
                     <input type="file" id="photo-upload" accept="image/*" class="hidden" onchange="previewPhoto(event)">
                     <span class="text-2xl mb-1" id="photo-icon">📸</span>
@@ -106,32 +104,19 @@
                 </label>
             </div>
 
-            <!-- Bouton Valider -->
+            <!-- Boutons Actions -->
             <button id="btn-submit" onclick="validateDay()" class="w-full bg-pink-400 text-white font-bold text-xl py-4 rounded-3xl sticker flex items-center justify-center gap-2">
                 Valider ma journée 🎀
             </button>
 
-            <!-- Bouton WhatsApp -->
             <button id="whatsapp-btn" onclick="sendWhatsApp()" class="hidden w-full bg-green-400 text-white font-bold text-xl py-4 rounded-3xl sticker animate-pulse flex items-center justify-center gap-2 mt-4">
                 Envoyer le débrief à Maman 💝
             </button>
         </div>
     </div>
 
-    <!-- LOGIQUE CONFIGURATION & SUPABASE -->
+    <!-- LOGIQUE LOGICIELLE IMMUABLE -->
     <script>
-        const SUPABASE_URL = "https://pujutokrctuuqsshtfta.supabase.co";
-        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB1anV0b2tyZHR1dXFzc2hmdHRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNzk1MjEsImV4cCI6MjA5ODY1NTUyMX0.HCZsXbZNivhE25uv5kXC26oRjrCylNpAS--4Bte_paU";
-        
-        let supabase = null;
-        try {
-            if (typeof window.supabase !== 'undefined') {
-                supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-            }
-        } catch(e) {
-            console.error("Impossible d'initialiser Supabase, mode local activé.", e);
-        }
-
         const START_DAY = 3;     
         const END_DAY = 26;      
         
@@ -147,24 +132,16 @@
         let audioBlob = null;
         let audioTimeout = null;
 
-        // === 1. INITIALISATION DU PLATEAU DE JEU ===
-        async function initGame() {
+        // === 1. RENDU DU PLATEAU (FONCTION SYNCHRONE ET INCASSABLE) ===
+        function renderBoard() {
+            // Mise à jour immédiate du décompte
             const daysLeft = END_DAY - TODAY;
-            document.getElementById('countdown').innerText = daysLeft > 0 ? daysLeft : 0;
-
-            let validatedDaysFromDB = [];
-            
-            // Si supabase est dispo, on tente de lire les données, sinon on ignore proprement
-            if (supabase) {
-                try {
-                    const { data } = await supabase.from('journal_entries').select('day_id');
-                    if (data) validatedDaysFromDB = data.map(item => item.day_id);
-                } catch (err) { 
-                    console.log("Erreur lecture DB, passage en mode local.", err); 
-                }
-            }
+            const countdownEl = document.getElementById('countdown');
+            if (countdownEl) countdownEl.innerText = daysLeft > 0 ? daysLeft : 0;
 
             const board = document.getElementById('board-game');
+            if (!board) return;
+            
             board.innerHTML = '<div class="path-line top-0 bottom-0"></div>';
             
             for (let day = END_DAY; day >= START_DAY; day--) {
@@ -175,14 +152,14 @@
                 
                 const caseDiv = document.createElement('div');
                 caseDiv.className = `relative w-24 h-24 rounded-full flex items-center justify-center border-4 sticker-static transition-transform ${alignClass}`;
+                caseDiv.id = `case-${day}`;
                 
-                const dayKey = `jour-${day}`;
-                const hasBeenValidated = validatedDaysFromDB.includes(dayKey) || localStorage.getItem(`journal_${day}`);
+                const hasBeenValidatedLocal = localStorage.getItem(`journal_${day}`) === "validated";
 
                 if (isFuture) {
                     caseDiv.classList.add('bg-gray-100', 'border-gray-200', 'opacity-60');
                     caseDiv.innerHTML = `<span class="text-3xl">☁️</span><span class="absolute -bottom-6 text-sm font-bold text-gray-400">J-${day}</span>`;
-                } else if (hasBeenValidated) {
+                } else if (hasBeenValidatedLocal) {
                     caseDiv.classList.add('bg-pink-300', 'border-pink-400', 'cursor-pointer', 'active:scale-95');
                     caseDiv.innerHTML = `<span class="text-3xl">🌸</span><span class="absolute -bottom-6 text-sm font-bold text-pink-500">J-${day}</span>`;
                     caseDiv.onclick = () => openModal(day);
@@ -204,187 +181,144 @@
             
             setTimeout(() => {
                 const appMain = document.getElementById('main-app');
-                if(appMain) appMain.scrollTop = appMain.scrollHeight;
-            }, 150);
+                if (appMain) appMain.scrollTop = appMain.scrollHeight;
+            }, 50);
         }
 
-        // === 2. GESTION DU MICRO ===
+        // === 2. SYNCHRONISATION EN ARRIÈRE-PLAN AVEC SUPABASE ===
+        async function syncWithSupabase() {
+            if (typeof supabase === 'undefined' || !supabase.createClient) return;
+
+            const SUPABASE_URL = "https://pujutokrctuuqsshtfta.supabase.co";
+            const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB1anV0b2tyZHR1dXFzc2hmdHRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNzk1MjEsImV4cCI6MjA5ODY1NTUyMX0.HCZsXbZNivhE25uv5kXC26oRjrCylNpAS--4Bte_paU";
+            
+            try {
+                const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                const { data } = await client.from('journal_entries').select('day_id');
+                
+                if (data) {
+                    data.forEach(item => {
+                        const dayNum = item.day_id.replace('jour-', '');
+                        localStorage.setItem(`journal_${dayNum}`, "validated");
+                    });
+                    // Re-dessine silencieusement si la DB avait des jours en plus
+                    renderBoard();
+                }
+            } catch (err) {
+                console.log("Supabase injoignable, conservation des données locales.");
+            }
+        }
+
+        // === 3. GESTION DES APPARITIONS & ENREGISTREMENTS ===
         async function toggleAudioRecording() {
             const btn = document.getElementById('audio-btn');
             const icon = document.getElementById('audio-icon');
             const label = document.getElementById('audio-label');
-
-            if (mediaRecorder && mediaRecorder.state === "recording") {
-                mediaRecorder.stop();
-                clearTimeout(audioTimeout);
-                return;
-            }
-
+            if (mediaRecorder && mediaRecorder.state === "recording") { mediaRecorder.stop(); clearTimeout(audioTimeout); return; }
             try {
                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
                 mediaRecorder = new MediaRecorder(stream);
                 audioChunks = [];
-
                 mediaRecorder.ondataavailable = (e) => { audioChunks.push(e.data); };
-                
                 mediaRecorder.onstop = () => {
                     audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
                     btn.className = "flex flex-col items-center justify-center p-4 bg-green-100 rounded-3xl border-2 border-green-300 text-green-600 sticker transition-all";
-                    icon.innerText = "🎵";
-                    label.innerText = "Audio Prêt !";
+                    icon.innerText = "🎵"; label.innerText = "Audio Prêt !";
                     stream.getTracks().forEach(track => track.stop());
                 };
-
                 mediaRecorder.start();
                 btn.className = "flex flex-col items-center justify-center p-4 bg-red-100 rounded-3xl border-2 border-red-300 text-red-500 sticker transition-all";
-                icon.innerText = "🛑";
-                label.innerText = "Parle... (max 30s)";
-
-                audioTimeout = setTimeout(() => {
-                    if (mediaRecorder.state === "recording") mediaRecorder.stop();
-                }, 30000);
-
-            } catch (err) {
-                alert("Erreur d'accès au micro : " + err.message);
-            }
+                icon.innerText = "🛑"; label.innerText = "Parle... (max 30s)";
+                audioTimeout = setTimeout(() => { if (mediaRecorder.state === "recording") mediaRecorder.stop(); }, 30000);
+            } catch (err) { alert("Erreur micro : " + err.message); }
         }
 
-        // === 3. POPUP & ACTIONS FORMULAIRE ===
         function openModal(day) {
             currentEditingDay = day;
             document.getElementById('modal-title').innerText = `Le ${day} Juillet 🌸`;
-            
-            const savedText = localStorage.getItem(`draft_text_${day}`);
-            document.getElementById('daily-text').value = savedText || "";
-            
-            hugs = 0;
-            audioBlob = null;
-            updateHugUI();
+            document.getElementById('daily-text').value = localStorage.getItem(`draft_text_${day}`) || "";
+            hugs = 0; audioBlob = null; updateHugUI();
             
             document.getElementById('photo-preview').classList.add('hidden');
             document.getElementById('photo-preview').src = "";
             document.getElementById('photo-icon').classList.remove('hidden');
             document.getElementById('photo-label').classList.remove('hidden');
             document.getElementById('photo-upload').value = "";
-
-            document.getElementById('audio-btn').className = "flex flex-col items-center justify-center p-4 bg-pink-100 rounded-3xl border-2 border-pink-200 text-pink-500 sticker transition-all";
-            document.getElementById('audio-icon').innerText = "🎤";
-            document.getElementById('audio-label').innerText = "Note vocale";
-            
+            document.getElementById('audio-btn').className = "flex flex-col items-center justify-center p-4 bg-pink-100 rounded-3xl border-2 border-pink-200 text-pink-500 sticker";
+            document.getElementById('audio-icon').innerText = "🎤"; document.getElementById('audio-label').innerText = "Note vocale";
             document.getElementById('btn-submit').classList.remove('hidden');
             document.getElementById('whatsapp-btn').classList.add('hidden');
-
-            document.getElementById('modal').classList.remove('hidden');
-            document.getElementById('modal').classList.add('flex');
+            document.getElementById('modal').classList.remove('hidden'); document.getElementById('modal').classList.add('flex');
         }
 
-        function closeModal() {
-            document.getElementById('modal').classList.add('hidden');
-            document.getElementById('modal').classList.remove('flex');
-            currentEditingDay = null;
-        }
-
-        function selectMood(btn, moodName) {
-            currentMood = moodName;
-            const buttons = document.getElementById('mood-picker').children;
-            for(let b of buttons) {
-                b.classList.remove('border-pink-400', 'bg-pink-100');
-                b.classList.add('border-transparent');
-            }
-            btn.classList.remove('border-transparent');
-            btn.classList.add('border-pink-400', 'bg-pink-100');
-        }
-
-        function addHug() {
-            hugs++;
-            updateHugUI();
-            const icon = document.getElementById('hug-icon');
-            icon.classList.remove('animate-pop');
-            void icon.offsetWidth;
-            icon.classList.add('animate-pop');
-        }
-
+        function closeModal() { document.getElementById('modal').classList.add('hidden'); document.getElementById('modal').classList.remove('flex'); currentEditingDay = null; }
+        function selectMood(btn, moodName) { currentMood = moodName; for(let b of document.getElementById('mood-picker').children) { b.classList.remove('border-pink-400', 'bg-pink-100'); b.classList.add('border-transparent'); } btn.classList.remove('border-transparent'); btn.classList.add('border-pink-400', 'bg-pink-100'); }
+        function addHug() { hugs++; updateHugUI(); const icon = document.getElementById('hug-icon'); icon.classList.remove('animate-pop'); void icon.offsetWidth; icon.classList.add('animate-pop'); }
         function updateHugUI() { document.getElementById('hug-count').innerText = hugs; }
         function saveTextLocally() { if(currentEditingDay) localStorage.setItem(`draft_text_${currentEditingDay}`, document.getElementById('daily-text').value); }
+        function previewPhoto(event) { const file = event.target.files[0]; if (file) { const reader = new FileReader(); reader.onload = function(e) { const img = document.getElementById('photo-preview'); img.src = e.target.result; img.classList.remove('hidden'); document.getElementById('photo-icon').classList.add('hidden'); document.getElementById('photo-label').classList.add('hidden'); }; reader.readAsDataURL(file); } }
 
-        function previewPhoto(event) {
-            const file = event.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const img = document.getElementById('photo-preview');
-                    img.src = e.target.result;
-                    img.classList.remove('hidden');
-                    document.getElementById('photo-icon').classList.add('hidden');
-                    document.getElementById('photo-label').classList.add('hidden');
-                }
-                reader.readAsDataURL(file);
-            }
-        }
-
-        // === 4. ENVOI SUPABASE COMPLET ===
+        // === 4. VALIDATION ULTRA-RAPIDE (LOCAL PUIS SERVEUR) ===
         async function validateDay() {
-            const btnSubmit = document.getElementById('btn-submit');
-            btnSubmit.disabled = true;
-            btnSubmit.innerText = "Envoi en cours... ✨☁️";
-
-            const dayKey = `jour-${currentEditingDay}`;
+            const day = currentEditingDay;
+            const dayKey = `jour-${day}`;
             const photoFile = document.getElementById('photo-upload').files[0];
             const textNote = document.getElementById('daily-text').value;
             const missYouScale = document.getElementById('miss-slider').value;
 
-            let photoUrl = null;
-            let audioUrl = null;
+            // Étape 1 : Changement d'état visuel instantané
+            localStorage.setItem(`journal_${day}`, "validated");
+            localStorage.removeItem(`draft_text_${day}`);
+            renderBoard();
 
-            // Sauvegarde locale de sécurité immédiate
-            localStorage.setItem(`journal_${currentEditingDay}`, "validated");
-            localStorage.removeItem(`draft_text_${currentEditingDay}`);
-
-            if (supabase) {
-                try {
-                    if (photoFile) {
-                        const fileExt = photoFile.name.split('.').pop();
-                        const fileName = `${dayKey}_${Date.now()}.${fileExt}`;
-                        await supabase.storage.from('photos').upload(fileName, photoFile, { upsert: true });
-                        photoUrl = supabase.storage.from('photos').getPublicUrl(fileName).data.publicUrl;
-                    }
-
-                    if (audioBlob) {
-                        const fileName = `${dayKey}_${Date.now()}.wav`;
-                        await supabase.storage.from('audios').upload(fileName, audioBlob, { upsert: true });
-                        audioUrl = supabase.storage.from('audios').getPublicUrl(fileName).data.publicUrl;
-                    }
-
-                    await supabase.from('journal_entries').upsert({
-                        day_id: dayKey,
-                        mood: currentMood,
-                        miss_you_scale: parseInt(missYouScale),
-                        hugs: hugs,
-                        text_note: textNote,
-                        photo_url: photoUrl,
-                        audio_url: audioUrl
-                    });
-                } catch (err) {
-                    console.error("Erreur d'envoi Supabase, mais validé localement.", err);
-                }
-            }
-            
-            initGame();
+            // Interversion immédiate des boutons pour l'utilisateur
             document.getElementById('btn-submit').classList.add('hidden');
             document.getElementById('whatsapp-btn').classList.remove('hidden');
+
+            // Étape 2 : Transmission asynchrone transparente vers Supabase
+            if (typeof supabase !== 'undefined' && supabase.createClient) {
+                const SUPABASE_URL = "https://pujutokrctuuqsshtfta.supabase.co";
+                const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB1anV0b2tyZHR1dXFzc2hmdHRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNzk1MjEsImV4cCI6MjA5ODY1NTUyMX0.HCZsXbZNivhE25uv5kXC26oRjrCylNpAS--4Bte_paU";
+                
+                try {
+                    const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                    let photoUrl = null, audioUrl = null;
+
+                    if (photoFile) {
+                        const fileName = `${dayKey}_${Date.now()}.${photoFile.name.split('.').pop()}`;
+                        await client.storage.from('photos').upload(fileName, photoFile, { upsert: true });
+                        photoUrl = client.storage.from('photos').getPublicUrl(fileName).data.publicUrl;
+                    }
+                    if (audioBlob) {
+                        const fileName = `${dayKey}_${Date.now()}.wav`;
+                        await client.storage.from('audios').upload(fileName, audioBlob, { upsert: true });
+                        audioUrl = client.storage.from('audios').getPublicUrl(fileName).data.publicUrl;
+                    }
+
+                    await client.from('journal_entries').upsert({
+                        day_id: dayKey, mood: currentMood, miss_you_scale: parseInt(missYouScale),
+                        hugs: hugs, text_note: textNote, photo_url: photoUrl, audio_url: audioUrl
+                    });
+                } catch (err) {
+                    console.log("Erreur de sauvegarde réseau (sauvegardé en local) :", err);
+                }
+            }
         }
         
         // === 5. ENVOI WHATSAPP ===
         function sendWhatsApp() {
             const lienMaman = "https://imissyoumom.vercel.app/maman.html"; 
             const message = `Coucou Maman ! 🌸 J'ai validé ma case d'aujourd'hui sur notre plateau de jeu ! Viens vite voir ce que j'ai fait : ${lienMaman} 💕`;
-            
-            const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-            window.open(whatsappUrl, '_blank');
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank');
             closeModal();
         }
 
-        window.addEventListener('DOMContentLoaded', initGame);
+        // Lancement immédiat et résistant aux caprices de chargement du navigateur
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => { renderBoard(); syncWithSupabase(); });
+        } else {
+            renderBoard(); syncWithSupabase();
+        }
     </script>
 </body>
 </html>
