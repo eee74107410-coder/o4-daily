@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Le Journal de Roaa 🎀</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: { extend: { fontFamily: { 'fredoka': ['Fredoka', 'sans-serif'] } } }
+        }
+    </script>
+    <style>
+        body { font-family: 'Fredoka', sans-serif; background-color: #fff5f5; overscroll-behavior: none; }
+        .sticker-static { box-shadow: 6px 6px 0px #fbcfe8; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        ::-webkit-scrollbar { display: none; }
+        .path-line { position: absolute; left: 50%; transform: translateX(-50%); width: 6px; background-color: #fbcfe8; z-index: -1; border-radius: 10px; }
+    </style>
+</head>
+<body class="text-pink-800 antialiased h-screen w-screen overflow-hidden flex flex-col relative">
+
+    <div id="main-app" class="flex flex-col h-full overflow-y-auto pb-24 relative">
+        <header class="sticky top-0 z-40 bg-[#fff5f5]/90 backdrop-blur-md p-4 pt-8 text-center border-b-4 border-pink-200">
+            <h1 class="text-2xl font-bold text-pink-500">Les Vacances de Maman 🌸</h1>
+            <div class="mt-2 inline-block bg-white px-4 py-1 rounded-full border-2 border-pink-200 text-sm font-semibold text-pink-400 sticker-static">
+                Le chemin de Roaa jusqu'au 26 !
+            </div>
+        </header>
+
+        <main class="relative flex-1 p-6 flex flex-col items-center gap-8 mt-4" id="board-game">
+            <div class="path-line top-0 bottom-0"></div>
+        </main>
+    </div>
+
+    <!-- POP-UP MODAL (LECTURE SEULE POUR MAMAN) -->
+    <div id="modal" class="fixed inset-0 bg-pink-900/40 backdrop-blur-sm z-50 hidden flex-col items-center justify-end sm:justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-[2rem] border-4 border-pink-300 p-6 sticker-static max-h-[90vh] overflow-y-auto animate-float" style="animation-iteration-count: 1; animation-duration: 0.4s;">
+            
+            <div class="flex justify-between items-center mb-6">
+                <h2 id="modal-title" class="text-2xl font-bold text-pink-500">Jour X 🌸</h2>
+                <button onclick="closeModal()" class="text-pink-300 hover:text-pink-500 text-2xl font-bold">✕</button>
+            </div>
+
+            <!-- Humeur et Câlins -->
+            <div class="flex gap-4 mb-6">
+                <div class="flex-1 bg-pink-50 border-2 border-pink-200 p-4 rounded-3xl text-center">
+                    <div class="text-xs text-pink-400 font-bold mb-1">Humeur</div>
+                    <div id="mom-mood" class="text-2xl">🥰</div>
+                </div>
+                <div class="flex-1 bg-pink-50 border-2 border-pink-200 p-4 rounded-3xl text-center">
+                    <div class="text-xs text-pink-400 font-bold mb-1">Câlins reçus</div>
+                    <div class="text-2xl font-bold text-pink-500"><span id="mom-hugs">0</span> 💖</div>
+                </div>
+            </div>
+
+            <!-- Jauge de manque -->
+            <div class="mb-6 bg-pink-50 p-4 rounded-3xl border-2 border-pink-200">
+                <div class="text-xs text-pink-400 font-bold mb-2 text-center">Tu lui as manqué :</div>
+                <input type="range" id="mom-miss" min="1" max="5" value="3" disabled class="w-full accent-pink-400 h-3 bg-pink-100 rounded-lg appearance-none opacity-80">
+            </div>
+
+            <!-- Photo -->
+            <div id="mom-photo-container" class="mb-6 hidden">
+                <img id="mom-photo" src="" class="w-full rounded-3xl border-4 border-pink-200 sticker-static object-cover" style="max-height: 250px;">
+            </div>
+
+            <!-- Petit mot -->
+            <div class="mb-6">
+                <label class="block text-sm text-pink-400 font-bold mb-2">Le petit mot de Roaa 📝</label>
+                <div id="mom-text" class="w-full p-4 border-2 border-pink-200 rounded-3xl text-pink-700 bg-pink-50/50 min-h-[80px]">
+                    ...
+                </div>
+            </div>
+
+            <!-- Lecteur Audio -->
+            <div id="mom-audio-container" class="mb-2 hidden">
+                <label class="block text-sm text-pink-400 font-bold mb-2">Sa note vocale 🎤</label>
+                <audio id="mom-audio" controls class="w-full rounded-full"></audio>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIQUE SUPABASE -->
+    <script>
+        // === Configuration Supabase ===
+        const SUPABASE_URL = "https://pujutokrctuuqsshtfta.supabase.co"; 
+        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB1anV0b2tyZHR1dXFzc2hmdHRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNzk1MjEsImV4cCI6MjA5ODY1NTUyMX0.HCZsXbZNivhE25uv5kXC26oRjrCylNpAS--4Bte_paU";
+        const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const START_DAY = 3;     
+        const END_DAY = 26;      
+        const TODAY = new Date().getMonth() === 6 ? new Date().getDate() : 3; 
+        
+        let journalData = {}; // Va stocker toutes les données de Roaa
+
+        async function initBoard() {
+            // 1. Récupérer toutes les entrées de Roaa
+            const { data, error } = await supabase.from('journal_entries').select('*');
+            if (data) {
+                data.forEach(entry => { journalData[entry.day_id] = entry; });
+            }
+
+            // 2. Dessiner le plateau
+            const board = document.getElementById('board-game');
+            board.innerHTML = '<div class="path-line top-0 bottom-0"></div>';
+            
+            for (let day = END_DAY; day >= START_DAY; day--) {
+                const dayKey = `jour-${day}`;
+                const entry = journalData[dayKey];
+                const alignClass = day % 2 === 0 ? 'self-start ml-4' : 'self-end mr-4';
+                
+                const caseDiv = document.createElement('div');
+                caseDiv.className = `relative w-24 h-24 rounded-full flex items-center justify-center border-4 sticker-static transition-transform ${alignClass}`;
+                
+                if (entry) {
+                    // Jour rempli par Roaa
+                    caseDiv.classList.add('bg-pink-300', 'border-pink-400', 'cursor-pointer', 'active:scale-95');
+                    caseDiv.innerHTML = `<span class="text-3xl">🌸</span><span class="absolute -bottom-6 text-sm font-bold text-pink-500">J-${day}</span>`;
+                    caseDiv.onclick = () => openMomModal(dayKey, day);
+                } else if (day > TODAY) {
+                    // Jour Futur
+                    caseDiv.classList.add('bg-gray-100', 'border-gray-200', 'opacity-60', 'cursor-pointer');
+                    caseDiv.innerHTML = `<span class="text-3xl">☁️</span><span class="absolute -bottom-6 text-sm font-bold text-gray-400">J-${day}</span>`;
+                    caseDiv.onclick = () => alert("Pas de triche ! ☁️ Roaa n'a pas encore vécu cette journée.");
+                } else {
+                    // Jour passé mais pas encore rempli
+                    caseDiv.classList.add('bg-white', 'border-pink-200', 'cursor-pointer');
+                    caseDiv.innerHTML = `<span class="text-2xl text-pink-300 font-bold">${day}</span><span class="absolute -bottom-6 text-sm font-bold text-pink-300">En attente</span>`;
+                    caseDiv.onclick = () => alert("Roaa n'a pas encore rempli son journal pour ce jour-là ! 💕");
+                }
+                
+                // Avatar sur la case la plus récente remplie (ou aujourd'hui)
+                if (day === TODAY && !entry) {
+                     caseDiv.innerHTML += `<div class="absolute -top-10 text-4xl animate-bounce">🐱</div>`;
+                } else if (entry && day === Math.max(...Object.keys(journalData).map(k => parseInt(k.replace('jour-',''))))) {
+                     caseDiv.innerHTML += `<div class="absolute -top-10 text-4xl animate-bounce">🐱</div>`;
+                }
+
+                board.appendChild(caseDiv);
+            }
+            
+            setTimeout(() => { document.getElementById('main-app').scrollTop = document.getElementById('main-app').scrollHeight; }, 150);
+        }
+
+        function openMomModal(dayKey, dayNumber) {
+            const data = journalData[dayKey];
+            if(!data) return;
+
+            document.getElementById('modal-title').innerText = `Le ${dayNumber} Juillet 🌸`;
+            document.getElementById('mom-mood').innerText = data.mood || "☁️";
+            document.getElementById('mom-hugs').innerText = data.hugs || "0";
+            document.getElementById('mom-miss').value = data.miss_you_scale || 3;
+            document.getElementById('mom-text').innerText = data.text_note || "Pas de mot aujourd'hui !";
+
+            // Gestion Photo
+            if (data.photo_url) {
+                document.getElementById('mom-photo').src = data.photo_url;
+                document.getElementById('mom-photo-container').classList.remove('hidden');
+            } else {
+                document.getElementById('mom-photo-container').classList.add('hidden');
+            }
+
+            // Gestion Audio
+            if (data.audio_url) {
+                document.getElementById('mom-audio').src = data.audio_url;
+                document.getElementById('mom-audio-container').classList.remove('hidden');
+            } else {
+                document.getElementById('mom-audio-container').classList.add('hidden');
+            }
+
+            document.getElementById('modal').classList.remove('hidden');
+            document.getElementById('modal').classList.add('flex');
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.add('hidden');
+            document.getElementById('modal').classList.remove('flex');
+            // Couper l'audio si ça jouait
+            document.getElementById('mom-audio').pause();
+        }
+
+        // Lancer au démarrage
+        initBoard();
+    </script>
+</body>
+</html>
