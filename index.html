@@ -89,7 +89,7 @@
             <textarea id="daily-text" rows="3" oninput="saveTextLocally()" placeholder="Aujourd'hui j'ai fait..." 
                       class="w-full p-4 border-4 border-pink-100 rounded-3xl focus:outline-none focus:border-pink-300 text-pink-700 bg-pink-50/50 resize-none mb-6"></textarea>
 
-            <!-- Médias (Photo & Audio Réels) -->
+            <!-- Médias -->
             <div class="grid grid-cols-2 gap-4 mb-6">
                 <!-- Audio Réel -->
                 <button id="audio-btn" onclick="toggleAudioRecording()" class="flex flex-col items-center justify-center p-4 bg-pink-100 rounded-3xl border-2 border-pink-200 text-pink-500 sticker transition-all">
@@ -111,7 +111,7 @@
                 Valider ma journée 🎀
             </button>
 
-            <!-- NOUVEAU : Bouton WhatsApp (Caché par défaut) -->
+            <!-- Bouton WhatsApp -->
             <button id="whatsapp-btn" onclick="sendWhatsApp()" class="hidden w-full bg-green-400 text-white font-bold text-xl py-4 rounded-3xl sticker animate-pulse flex items-center justify-center gap-2 mt-4">
                 Envoyer le débrief à Maman 💝
             </button>
@@ -120,9 +120,11 @@
 
     <!-- LOGIQUE CONFIGURATION & SUPABASE -->
     <script>
-        // === Configuration Supabase ===
+        // === Configuration Supabase (Correction de l'initialisation globale) ===
         const SUPABASE_URL = "https://pujutokrctuuqsshtfta.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB1anV0b2tyZHR1dXFzc2hmdHRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNzk1MjEsImV4cCI6MjA5ODY1NTUyMX0.HCZsXbZNivhE25uv5kXC26oRjrCylNpAS--4Bte_paU";
+        
+        // Utilisation de la variable globale correcte fournie par le CDN
         const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
         const START_DAY = 3;     
@@ -142,57 +144,61 @@
 
         // === 1. INITIALISATION DU PLATEAU DE JEU ===
         async function initGame() {
-            const daysLeft = END_DAY - TODAY;
-            document.getElementById('countdown').innerText = daysLeft > 0 ? daysLeft : 0;
-
-            let validatedDaysFromDB = [];
             try {
-                const { data } = await supabase.from('journal_entries').select('day_id');
-                if (data) validatedDaysFromDB = data.map(item => item.day_id);
-            } catch (err) { console.log("Erreur de lecture initiale", err); }
+                const daysLeft = END_DAY - TODAY;
+                document.getElementById('countdown').innerText = daysLeft > 0 ? daysLeft : 0;
 
-            const board = document.getElementById('board-game');
-            board.innerHTML = '<div class="path-line top-0 bottom-0"></div>';
-            
-            for (let day = END_DAY; day >= START_DAY; day--) {
-                const isPast = day < TODAY;
-                const isToday = day === TODAY;
-                const isFuture = day > TODAY;
-                const alignClass = day % 2 === 0 ? 'self-start ml-4' : 'self-end mr-4';
-                
-                const caseDiv = document.createElement('div');
-                caseDiv.className = `relative w-24 h-24 rounded-full flex items-center justify-center border-4 sticker-static transition-transform ${alignClass}`;
-                
-                const dayKey = `jour-${day}`;
-                const hasBeenValidated = validatedDaysFromDB.includes(dayKey) || localStorage.getItem(`journal_${day}`);
+                let validatedDaysFromDB = [];
+                try {
+                    const { data } = await supabase.from('journal_entries').select('day_id');
+                    if (data) validatedDaysFromDB = data.map(item => item.day_id);
+                } catch (err) { console.log("Erreur de lecture initiale Supabase", err); }
 
-                if (isFuture) {
-                    caseDiv.classList.add('bg-gray-100', 'border-gray-200', 'opacity-60');
-                    caseDiv.innerHTML = `<span class="text-3xl">☁️</span><span class="absolute -bottom-6 text-sm font-bold text-gray-400">J-${day}</span>`;
-                } else if (hasBeenValidated) {
-                    caseDiv.classList.add('bg-pink-300', 'border-pink-400', 'cursor-pointer', 'active:scale-95');
-                    caseDiv.innerHTML = `<span class="text-3xl">🌸</span><span class="absolute -bottom-6 text-sm font-bold text-pink-500">J-${day}</span>`;
-                    caseDiv.onclick = () => openModal(day);
-                } else if (isPast) {
-                    caseDiv.classList.add('bg-white', 'border-pink-200', 'cursor-pointer', 'active:scale-95');
-                    caseDiv.innerHTML = `<span class="text-2xl text-pink-300 font-bold">${day}</span><span class="absolute -bottom-6 text-sm font-bold text-pink-300">Rattraper</span>`;
-                    caseDiv.onclick = () => openModal(day);
-                } else if (isToday) {
-                    caseDiv.classList.add('bg-white', 'border-pink-400', 'animate-pulse', 'cursor-pointer', 'z-10');
-                    caseDiv.innerHTML = `
-                        <div class="absolute -top-10 text-4xl animate-bounce">🐱</div>
-                        <span class="text-3xl font-bold text-pink-500">${day}</span>
-                        <span class="absolute -bottom-6 text-sm font-bold text-pink-600 bg-white px-2 rounded-full border border-pink-200">Aujourd'hui !</span>
-                    `;
-                    caseDiv.onclick = () => openModal(day);
+                const board = document.getElementById('board-game');
+                board.innerHTML = '<div class="path-line top-0 bottom-0"></div>';
+                
+                for (let day = END_DAY; day >= START_DAY; day--) {
+                    const isPast = day < TODAY;
+                    const isToday = day === TODAY;
+                    const isFuture = day > TODAY;
+                    const alignClass = day % 2 === 0 ? 'self-start ml-4' : 'self-end mr-4';
+                    
+                    const caseDiv = document.createElement('div');
+                    caseDiv.className = `relative w-24 h-24 rounded-full flex items-center justify-center border-4 sticker-static transition-transform ${alignClass}`;
+                    
+                    const dayKey = `jour-${day}`;
+                    const hasBeenValidated = validatedDaysFromDB.includes(dayKey) || localStorage.getItem(`journal_${day}`);
+
+                    if (isFuture) {
+                        caseDiv.classList.add('bg-gray-100', 'border-gray-200', 'opacity-60');
+                        caseDiv.innerHTML = `<span class="text-3xl">☁️</span><span class="absolute -bottom-6 text-sm font-bold text-gray-400">J-${day}</span>`;
+                    } else if (hasBeenValidated) {
+                        caseDiv.classList.add('bg-pink-300', 'border-pink-400', 'cursor-pointer', 'active:scale-95');
+                        caseDiv.innerHTML = `<span class="text-3xl">🌸</span><span class="absolute -bottom-6 text-sm font-bold text-pink-500">J-${day}</span>`;
+                        caseDiv.onclick = () => openModal(day);
+                    } else if (isPast) {
+                        caseDiv.classList.add('bg-white', 'border-pink-200', 'cursor-pointer', 'active:scale-95');
+                        caseDiv.innerHTML = `<span class="text-2xl text-pink-300 font-bold">${day}</span><span class="absolute -bottom-6 text-sm font-bold text-pink-300">Rattraper</span>`;
+                        caseDiv.onclick = () => openModal(day);
+                    } else if (isToday) {
+                        caseDiv.classList.add('bg-white', 'border-pink-400', 'animate-pulse', 'cursor-pointer', 'z-10');
+                        caseDiv.innerHTML = `
+                            <div class="absolute -top-10 text-4xl animate-bounce">🐱</div>
+                            <span class="text-3xl font-bold text-pink-500">${day}</span>
+                            <span class="absolute -bottom-6 text-sm font-bold text-pink-600 bg-white px-2 rounded-full border border-pink-200">Aujourd'hui !</span>
+                        `;
+                        caseDiv.onclick = () => openModal(day);
+                    }
+                    board.appendChild(caseDiv);
                 }
-                board.appendChild(caseDiv);
+                
+                setTimeout(() => {
+                    const appMain = document.getElementById('main-app');
+                    appMain.scrollTop = appMain.scrollHeight;
+                }, 150);
+            } catch (globalError) {
+                console.error("Erreur générale d'initialisation : ", globalError);
             }
-            
-            setTimeout(() => {
-                const appMain = document.getElementById('main-app');
-                appMain.scrollTop = appMain.scrollHeight;
-            }, 150);
         }
 
         // === 2. GESTION DU MICRO ===
@@ -335,7 +341,7 @@
 
                 if (audioBlob) {
                     const fileName = `${dayKey}_${Date.now()}.wav`;
-                    const { error: audioErr } = await supabase.storage.from('audios').upload(fileName, audioBlob, { upsert: true });
+                    const { error: audioErr } = await supabase.from('audios').upload(fileName, audioBlob, { upsert: true });
                     if (audioErr) throw audioErr;
 
                     audioUrl = supabase.storage.from('audios').getPublicUrl(fileName).data.publicUrl;
@@ -373,4 +379,13 @@
             const lienMaman = "https://imissyoumom.vercel.app/maman.html"; 
             const message = `Coucou Maman ! 🌸 J'ai validé ma case d'aujourd'hui sur notre plateau de jeu ! Viens vite voir ce que j'ai fait : ${lienMaman} 💕`;
             
-            const whatsappUrl = `https://api.whatsapp.c
+            const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+            window.open(whatsappUrl, '_blank');
+            closeModal();
+        }
+
+        // Lancement une fois que tout le DOM est prêt
+        window.addEventListener('DOMContentLoaded', initGame);
+    </script>
+</body>
+</html>
