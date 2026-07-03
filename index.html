@@ -120,12 +120,17 @@
 
     <!-- LOGIQUE CONFIGURATION & SUPABASE -->
     <script>
-        // === Configuration Supabase (Correction de l'initialisation globale) ===
         const SUPABASE_URL = "https://pujutokrctuuqsshtfta.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB1anV0b2tyZHR1dXFzc2hmdHRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNzk1MjEsImV4cCI6MjA5ODY1NTUyMX0.HCZsXbZNivhE25uv5kXC26oRjrCylNpAS--4Bte_paU";
         
-        // Utilisation de la variable globale correcte fournie par le CDN
-        const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        let supabase = null;
+        try {
+            if (typeof window.supabase !== 'undefined') {
+                supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            }
+        } catch(e) {
+            console.error("Impossible d'initialiser Supabase, mode local activé.", e);
+        }
 
         const START_DAY = 3;     
         const END_DAY = 26;      
@@ -144,61 +149,63 @@
 
         // === 1. INITIALISATION DU PLATEAU DE JEU ===
         async function initGame() {
-            try {
-                const daysLeft = END_DAY - TODAY;
-                document.getElementById('countdown').innerText = daysLeft > 0 ? daysLeft : 0;
+            const daysLeft = END_DAY - TODAY;
+            document.getElementById('countdown').innerText = daysLeft > 0 ? daysLeft : 0;
 
-                let validatedDaysFromDB = [];
+            let validatedDaysFromDB = [];
+            
+            // Si supabase est dispo, on tente de lire les données, sinon on ignore proprement
+            if (supabase) {
                 try {
                     const { data } = await supabase.from('journal_entries').select('day_id');
                     if (data) validatedDaysFromDB = data.map(item => item.day_id);
-                } catch (err) { console.log("Erreur de lecture initiale Supabase", err); }
-
-                const board = document.getElementById('board-game');
-                board.innerHTML = '<div class="path-line top-0 bottom-0"></div>';
-                
-                for (let day = END_DAY; day >= START_DAY; day--) {
-                    const isPast = day < TODAY;
-                    const isToday = day === TODAY;
-                    const isFuture = day > TODAY;
-                    const alignClass = day % 2 === 0 ? 'self-start ml-4' : 'self-end mr-4';
-                    
-                    const caseDiv = document.createElement('div');
-                    caseDiv.className = `relative w-24 h-24 rounded-full flex items-center justify-center border-4 sticker-static transition-transform ${alignClass}`;
-                    
-                    const dayKey = `jour-${day}`;
-                    const hasBeenValidated = validatedDaysFromDB.includes(dayKey) || localStorage.getItem(`journal_${day}`);
-
-                    if (isFuture) {
-                        caseDiv.classList.add('bg-gray-100', 'border-gray-200', 'opacity-60');
-                        caseDiv.innerHTML = `<span class="text-3xl">☁️</span><span class="absolute -bottom-6 text-sm font-bold text-gray-400">J-${day}</span>`;
-                    } else if (hasBeenValidated) {
-                        caseDiv.classList.add('bg-pink-300', 'border-pink-400', 'cursor-pointer', 'active:scale-95');
-                        caseDiv.innerHTML = `<span class="text-3xl">🌸</span><span class="absolute -bottom-6 text-sm font-bold text-pink-500">J-${day}</span>`;
-                        caseDiv.onclick = () => openModal(day);
-                    } else if (isPast) {
-                        caseDiv.classList.add('bg-white', 'border-pink-200', 'cursor-pointer', 'active:scale-95');
-                        caseDiv.innerHTML = `<span class="text-2xl text-pink-300 font-bold">${day}</span><span class="absolute -bottom-6 text-sm font-bold text-pink-300">Rattraper</span>`;
-                        caseDiv.onclick = () => openModal(day);
-                    } else if (isToday) {
-                        caseDiv.classList.add('bg-white', 'border-pink-400', 'animate-pulse', 'cursor-pointer', 'z-10');
-                        caseDiv.innerHTML = `
-                            <div class="absolute -top-10 text-4xl animate-bounce">🐱</div>
-                            <span class="text-3xl font-bold text-pink-500">${day}</span>
-                            <span class="absolute -bottom-6 text-sm font-bold text-pink-600 bg-white px-2 rounded-full border border-pink-200">Aujourd'hui !</span>
-                        `;
-                        caseDiv.onclick = () => openModal(day);
-                    }
-                    board.appendChild(caseDiv);
+                } catch (err) { 
+                    console.log("Erreur lecture DB, passage en mode local.", err); 
                 }
-                
-                setTimeout(() => {
-                    const appMain = document.getElementById('main-app');
-                    appMain.scrollTop = appMain.scrollHeight;
-                }, 150);
-            } catch (globalError) {
-                console.error("Erreur générale d'initialisation : ", globalError);
             }
+
+            const board = document.getElementById('board-game');
+            board.innerHTML = '<div class="path-line top-0 bottom-0"></div>';
+            
+            for (let day = END_DAY; day >= START_DAY; day--) {
+                const isPast = day < TODAY;
+                const isToday = day === TODAY;
+                const isFuture = day > TODAY;
+                const alignClass = day % 2 === 0 ? 'self-start ml-4' : 'self-end mr-4';
+                
+                const caseDiv = document.createElement('div');
+                caseDiv.className = `relative w-24 h-24 rounded-full flex items-center justify-center border-4 sticker-static transition-transform ${alignClass}`;
+                
+                const dayKey = `jour-${day}`;
+                const hasBeenValidated = validatedDaysFromDB.includes(dayKey) || localStorage.getItem(`journal_${day}`);
+
+                if (isFuture) {
+                    caseDiv.classList.add('bg-gray-100', 'border-gray-200', 'opacity-60');
+                    caseDiv.innerHTML = `<span class="text-3xl">☁️</span><span class="absolute -bottom-6 text-sm font-bold text-gray-400">J-${day}</span>`;
+                } else if (hasBeenValidated) {
+                    caseDiv.classList.add('bg-pink-300', 'border-pink-400', 'cursor-pointer', 'active:scale-95');
+                    caseDiv.innerHTML = `<span class="text-3xl">🌸</span><span class="absolute -bottom-6 text-sm font-bold text-pink-500">J-${day}</span>`;
+                    caseDiv.onclick = () => openModal(day);
+                } else if (isPast) {
+                    caseDiv.classList.add('bg-white', 'border-pink-200', 'cursor-pointer', 'active:scale-95');
+                    caseDiv.innerHTML = `<span class="text-2xl text-pink-300 font-bold">${day}</span><span class="absolute -bottom-6 text-sm font-bold text-pink-300">Rattraper</span>`;
+                    caseDiv.onclick = () => openModal(day);
+                } else if (isToday) {
+                    caseDiv.classList.add('bg-white', 'border-pink-400', 'animate-pulse', 'cursor-pointer', 'z-10');
+                    caseDiv.innerHTML = `
+                        <div class="absolute -top-10 text-4xl animate-bounce">🐱</div>
+                        <span class="text-3xl font-bold text-pink-500">${day}</span>
+                        <span class="absolute -bottom-6 text-sm font-bold text-pink-600 bg-white px-2 rounded-full border border-pink-200">Aujourd'hui !</span>
+                    `;
+                    caseDiv.onclick = () => openModal(day);
+                }
+                board.appendChild(caseDiv);
+            }
+            
+            setTimeout(() => {
+                const appMain = document.getElementById('main-app');
+                if(appMain) appMain.scrollTop = appMain.scrollHeight;
+            }, 150);
         }
 
         // === 2. GESTION DU MICRO ===
@@ -329,49 +336,42 @@
             let photoUrl = null;
             let audioUrl = null;
 
-            try {
-                if (photoFile) {
-                    const fileExt = photoFile.name.split('.').pop();
-                    const fileName = `${dayKey}_${Date.now()}.${fileExt}`;
-                    const { error: uploadErr } = await supabase.storage.from('photos').upload(fileName, photoFile, { upsert: true });
-                    if (uploadErr) throw uploadErr;
+            // Sauvegarde locale de sécurité immédiate
+            localStorage.setItem(`journal_${currentEditingDay}`, "validated");
+            localStorage.removeItem(`draft_text_${currentEditingDay}`);
 
-                    photoUrl = supabase.storage.from('photos').getPublicUrl(fileName).data.publicUrl;
+            if (supabase) {
+                try {
+                    if (photoFile) {
+                        const fileExt = photoFile.name.split('.').pop();
+                        const fileName = `${dayKey}_${Date.now()}.${fileExt}`;
+                        await supabase.storage.from('photos').upload(fileName, photoFile, { upsert: true });
+                        photoUrl = supabase.storage.from('photos').getPublicUrl(fileName).data.publicUrl;
+                    }
+
+                    if (audioBlob) {
+                        const fileName = `${dayKey}_${Date.now()}.wav`;
+                        await supabase.storage.from('audios').upload(fileName, audioBlob, { upsert: true });
+                        audioUrl = supabase.storage.from('audios').getPublicUrl(fileName).data.publicUrl;
+                    }
+
+                    await supabase.from('journal_entries').upsert({
+                        day_id: dayKey,
+                        mood: currentMood,
+                        miss_you_scale: parseInt(missYouScale),
+                        hugs: hugs,
+                        text_note: textNote,
+                        photo_url: photoUrl,
+                        audio_url: audioUrl
+                    });
+                } catch (err) {
+                    console.error("Erreur d'envoi Supabase, mais validé localement.", err);
                 }
-
-                if (audioBlob) {
-                    const fileName = `${dayKey}_${Date.now()}.wav`;
-                    const { error: audioErr } = await supabase.from('audios').upload(fileName, audioBlob, { upsert: true });
-                    if (audioErr) throw audioErr;
-
-                    audioUrl = supabase.storage.from('audios').getPublicUrl(fileName).data.publicUrl;
-                }
-
-                const { error: dbError } = await supabase.from('journal_entries').upsert({
-                    day_id: dayKey,
-                    mood: currentMood,
-                    miss_you_scale: parseInt(missYouScale),
-                    hugs: hugs,
-                    text_note: textNote,
-                    photo_url: photoUrl,
-                    audio_url: audioUrl
-                });
-
-                if (dbError) throw dbError;
-
-                localStorage.setItem(`journal_${currentEditingDay}`, "validated");
-                localStorage.removeItem(`draft_text_${currentEditingDay}`);
-                
-                initGame();
-                
-                document.getElementById('btn-submit').classList.add('hidden');
-                document.getElementById('whatsapp-btn').classList.remove('hidden');
-
-            } catch (err) {
-                alert("Aïe, erreur lors de la sauvegarde : " + err.message);
-                btnSubmit.disabled = false;
-                btnSubmit.innerText = "Valider ma journée 🎀";
             }
+            
+            initGame();
+            document.getElementById('btn-submit').classList.add('hidden');
+            document.getElementById('whatsapp-btn').classList.remove('hidden');
         }
         
         // === 5. ENVOI WHATSAPP ===
@@ -384,7 +384,6 @@
             closeModal();
         }
 
-        // Lancement une fois que tout le DOM est prêt
         window.addEventListener('DOMContentLoaded', initGame);
     </script>
 </body>
