@@ -1,3 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Le Chemin des Retrouvailles 🎀</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Supabase SDK via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <!-- Google Fonts : Fredoka -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { 'fredoka': ['Fredoka', 'sans-serif'] },
+                    colors: { kawaii: { bg: '#fff5f5', pink: '#fbcfe8', dark: '#db2777', light: '#fdf2f8' } }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Fredoka', sans-serif; background-color: #fff5f5; overscroll-behavior: none; }
+        .sticker { box-shadow: 6px 6px 0px #fbcfe8; transition: transform 0.1s, box-shadow 0.1s; }
+        .sticker:active { transform: translate(3px, 3px); box-shadow: 3px 3px 0px #fbcfe8; }
+        .sticker-static { box-shadow: 6px 6px 0px #fbcfe8; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+        .animate-pop { animation: pop 0.3s ease-out; }
+        ::-webkit-scrollbar { display: none; }
+        .path-line { position: absolute; left: 50%; transform: translateX(-50%); width: 6px; background-color: #fbcfe8; z-index: -1; border-radius: 10px; }
+    </style>
+</head>
+<body class="text-pink-800 antialiased h-screen w-screen overflow-hidden flex flex-col relative">
+
+    <!-- APPLICATION PRINCIPALE -->
+    <div id="main-app" class="flex flex-col h-full overflow-y-auto pb-24 relative">
+        <header class="sticky top-0 z-40 bg-[#fff5f5]/90 backdrop-blur-md p-4 pt-8 text-center border-b-4 border-pink-200">
+            <h1 class="text-2xl font-bold text-pink-500">Le Chemin des Retrouvailles 🎀</h1>
+            <div class="mt-2 inline-block bg-white px-4 py-1 rounded-full border-2 border-pink-200 text-sm font-semibold text-pink-400 sticker-static">
+                J-<span id="countdown">...</span> avant le retour !
+            </div>
+        </header>
+
+        <main class="relative flex-1 p-6 flex flex-col items-center gap-8 mt-4" id="board-game">
+            <div class="path-line top-0 bottom-0"></div>
+        </main>
+    </div>
+
+    <!-- POP-UP MODAL (FORMULAIRE DU JOUR) -->
+    <div id="modal" class="fixed inset-0 bg-pink-900/40 backdrop-blur-sm z-50 hidden flex-col items-center justify-end sm:justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-[2rem] border-4 border-pink-300 p-6 sticker-static max-h-[90vh] overflow-y-auto animate-float" style="animation-iteration-count: 1; animation-duration: 0.4s;">
+            
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="modal-title" class="text-2xl font-bold text-pink-500">Jour X 🌸</h2>
+                <button onclick="closeModal()" class="text-pink-300 hover:text-pink-500 text-2xl font-bold">✕</button>
+            </div>
+
+            <!-- Mood Picker -->
+            <label class="block text-lg font-semibold mb-2">Mon humeur ✨</label>
+            <div class="flex justify-between mb-6" id="mood-picker">
+                <button onclick="selectMood(this, '🥰 Trop bien')" class="text-3xl p-2 rounded-2xl border-2 border-transparent transition-all">🥰</button>
+                <button onclick="selectMood(this, '😊 Joyeuse')" class="text-3xl p-2 rounded-2xl border-2 border-transparent transition-all">😊</button>
+                <button onclick="selectMood(this, '☁️ Tranquille')" class="text-3xl p-2 rounded-2xl border-2 border-transparent transition-all">☁️</button>
+                <button onclick="selectMood(this, '🥺 Nostalgique')" class="text-3xl p-2 rounded-2xl border-2 border-transparent transition-all">🥺</button>
+                <button onclick="selectMood(this, '😴 Fatiguée')" class="text-3xl p-2 rounded-2xl border-2 border-transparent transition-all">😴</button>
+            </div>
+
+            <!-- Miss-You Mètre -->
+            <label class="block text-lg font-semibold mb-2">Miss-You Mètre 📈</label>
+            <input type="range" id="miss-slider" min="1" max="5" value="3" class="w-full accent-pink-400 h-3 bg-pink-100 rounded-lg appearance-none mb-2">
+            <div class="flex justify-between text-xs text-pink-400 mb-6 font-semibold">
+                <span>Un peu 🤏</span><span>Énormément 💖</span>
+            </div>
+
+            <!-- Compteur de câlins -->
+            <button onclick="addHug()" class="w-full bg-pink-50 border-2 border-pink-200 text-pink-500 font-bold py-3 rounded-3xl mb-6 flex items-center justify-center gap-2 sticker active:translate-y-1">
+                <span id="hug-icon">💖</span> Envoyer un câlin (<span id="hug-count">0</span>)
+            </button>
+
+            <!-- Petit mot du jour -->
+            <label class="block text-lg font-semibold mb-2">Le petit mot du jour 📝</label>
+            <textarea id="daily-text" rows="3" oninput="saveTextLocally()" placeholder="Aujourd'hui j'ai fait..." 
+                      class="w-full p-4 border-4 border-pink-100 rounded-3xl focus:outline-none focus:border-pink-300 text-pink-700 bg-pink-50/50 resize-none mb-6"></textarea>
+
+            <!-- Médias (Photo & Audio Réels) -->
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <!-- Audio Réel -->
                 <button id="audio-btn" onclick="toggleAudioRecording()" class="flex flex-col items-center justify-center p-4 bg-pink-100 rounded-3xl border-2 border-pink-200 text-pink-500 sticker transition-all">
                     <span id="audio-icon" class="text-2xl mb-1">🎤</span>
                     <span id="audio-label" class="text-xs font-bold">Note vocale</span>
@@ -31,7 +125,6 @@
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB1anV0b2tyZHR1dXFzc2hmdHRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNzk1MjEsImV4cCI6MjA5ODY1NTUyMX0.HCZsXbZNivhE25uv5kXC26oRjrCylNpAS--4Bte_paU";
         const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        const PIN_CODE = "1984"; 
         const START_DAY = 3;     
         const END_DAY = 26;      
         
@@ -40,37 +133,18 @@
         
         let currentEditingDay = null;
         let hugs = 0;
-        let currentMood = "☁️ Tranquille"; // Valeur par défaut
+        let currentMood = "☁️ Tranquille"; 
 
-        // Gestion Enregistrement Audio
         let mediaRecorder = null;
         let audioChunks = [];
         let audioBlob = null;
         let audioTimeout = null;
 
-        // === 1. SYSTÈME DE VERROUILLAGE ===
-        function checkPin() {
-            const input = document.getElementById('pin-input').value;
-            if (input === PIN_CODE) {
-                document.getElementById('lock-screen').style.opacity = '0';
-                setTimeout(() => {
-                    document.getElementById('lock-screen').classList.add('hidden');
-                    document.getElementById('main-app').classList.remove('hidden');
-                    document.getElementById('main-app').classList.add('flex');
-                    initGame();
-                }, 500);
-            } else {
-                document.getElementById('pin-error').classList.remove('hidden');
-                document.getElementById('pin-input').value = "";
-            }
-        }
-
-        // === 2. INITIALISATION DU PLATEAU DE JEU ===
+        // === 1. INITIALISATION DU PLATEAU DE JEU ===
         async function initGame() {
             const daysLeft = END_DAY - TODAY;
             document.getElementById('countdown').innerText = daysLeft > 0 ? daysLeft : 0;
 
-            // Récupérer les jours déjà validés sur Supabase pour l'affichage à jour
             let validatedDaysFromDB = [];
             try {
                 const { data } = await supabase.from('journal_entries').select('day_id');
@@ -121,7 +195,7 @@
             }, 150);
         }
 
-        // === 3. GESTION DU MICRO (VRAI ENREGISTREMENT AUDIO) ===
+        // === 2. GESTION DU MICRO ===
         async function toggleAudioRecording() {
             const btn = document.getElementById('audio-btn');
             const icon = document.getElementById('audio-icon');
@@ -145,7 +219,7 @@
                     btn.className = "flex flex-col items-center justify-center p-4 bg-green-100 rounded-3xl border-2 border-green-300 text-green-600 sticker transition-all";
                     icon.innerText = "🎵";
                     label.innerText = "Audio Prêt !";
-                    stream.getTracks().forEach(track => track.stop()); // Éteint le micro
+                    stream.getTracks().forEach(track => track.stop());
                 };
 
                 mediaRecorder.start();
@@ -153,7 +227,6 @@
                 icon.innerText = "🛑";
                 label.innerText = "Parle... (max 30s)";
 
-                // Arrêt auto après 30 secondes
                 audioTimeout = setTimeout(() => {
                     if (mediaRecorder.state === "recording") mediaRecorder.stop();
                 }, 30000);
@@ -163,7 +236,7 @@
             }
         }
 
-        // === 4. POPUP & ACTIONS FORMULAIRE ===
+        // === 3. POPUP & ACTIONS FORMULAIRE ===
         function openModal(day) {
             currentEditingDay = day;
             document.getElementById('modal-title').innerText = `Le ${day} Juillet 🌸`;
@@ -175,7 +248,6 @@
             audioBlob = null;
             updateHugUI();
             
-            // Reset UI Médias
             document.getElementById('photo-preview').classList.add('hidden');
             document.getElementById('photo-preview').src = "";
             document.getElementById('photo-icon').classList.remove('hidden');
@@ -186,7 +258,6 @@
             document.getElementById('audio-icon').innerText = "🎤";
             document.getElementById('audio-label').innerText = "Note vocale";
             
-            // Remettre le bouton valider visible au cas où
             document.getElementById('btn-submit').classList.remove('hidden');
             document.getElementById('whatsapp-btn').classList.add('hidden');
 
@@ -237,7 +308,8 @@
                 reader.readAsDataURL(file);
             }
         }
-            // === 5. ENVOI SUPABASE COMPLET ===
+
+        // === 4. ENVOI SUPABASE COMPLET ===
         async function validateDay() {
             const btnSubmit = document.getElementById('btn-submit');
             btnSubmit.disabled = true;
@@ -252,7 +324,6 @@
             let audioUrl = null;
 
             try {
-                // Upload Photo si présente
                 if (photoFile) {
                     const fileExt = photoFile.name.split('.').pop();
                     const fileName = `${dayKey}_${Date.now()}.${fileExt}`;
@@ -262,7 +333,6 @@
                     photoUrl = supabase.storage.from('photos').getPublicUrl(fileName).data.publicUrl;
                 }
 
-                // Upload Audio si présent
                 if (audioBlob) {
                     const fileName = `${dayKey}_${Date.now()}.wav`;
                     const { error: audioErr } = await supabase.storage.from('audios').upload(fileName, audioBlob, { upsert: true });
@@ -271,7 +341,6 @@
                     audioUrl = supabase.storage.from('audios').getPublicUrl(fileName).data.publicUrl;
                 }
 
-                // Insertion/Mise à jour des données de la table journal_entries
                 const { error: dbError } = await supabase.from('journal_entries').upsert({
                     day_id: dayKey,
                     mood: currentMood,
@@ -284,13 +353,11 @@
 
                 if (dbError) throw dbError;
 
-                // Nettoyage LocalStorage si tout a fonctionné
                 localStorage.setItem(`journal_${currentEditingDay}`, "validated");
                 localStorage.removeItem(`draft_text_${currentEditingDay}`);
                 
-                initGame(); // Rafraîchit le plateau de jeu en arrière plan
+                initGame();
                 
-                // On cache le bouton valider et on affiche le bouton WhatsApp !
                 document.getElementById('btn-submit').classList.add('hidden');
                 document.getElementById('whatsapp-btn').classList.remove('hidden');
 
@@ -301,18 +368,9 @@
             }
         }
         
-        // NOUVELLE FONCTION : Envoi WhatsApp
+        // === 5. ENVOI WHATSAPP ===
         function sendWhatsApp() {
-            // Ton vrai lien Vercel est déjà inséré ici !
             const lienMaman = "https://imissyoumom.vercel.app/maman.html"; 
             const message = `Coucou Maman ! 🌸 J'ai validé ma case d'aujourd'hui sur notre plateau de jeu ! Viens vite voir ce que j'ai fait : ${lienMaman} 💕`;
             
-            const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-            window.open(whatsappUrl, '_blank');
-            closeModal(); // Ferme le popup après l'envoi
-        }
-    </script>
-</body>
-</html>
-
-
+            const whatsappUrl = `https://api.whatsapp.c
